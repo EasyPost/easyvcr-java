@@ -121,8 +121,14 @@ Can censor:
 - Request and response bodies (via key name) (JSON only)
 - Request query parameters (via key name)
 - Request URL path elements (via regex pattern matching)
+- Well-known credentials, such as EasyPost API keys, wherever they are (via `SecretCensorElement`)
 
-**Default**: *Disabled*
+**Default**: *Disabled*. **Cassettes will contain your API keys unless you set up censors.** Use `Censors.strict()` to
+censor common credentials, or define your own as shown below.
+
+`SecretCensorElement` is a safety net for credentials in unexpected places. It can't recognize passwords or other
+free-form secrets, so censor those by key, along with any personal information (e.g. names, emails, addresses). Always
+review cassettes before committing them.
 
 ```java
 import com.easypost.easyvcr;

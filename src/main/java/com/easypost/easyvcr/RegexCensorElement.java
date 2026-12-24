@@ -24,7 +24,7 @@ public class RegexCensorElement extends CensorElement {
     public String matchAndReplaceAsNeeded(String value, String replacement) {
         Pattern pattern = Pattern.compile(this.value, caseSensitive ? 0 : Pattern.CASE_INSENSITIVE);
         Matcher matcher = pattern.matcher(value);
-        return matcher.replaceAll(replacement);
+        return matcher.replaceAll(Matcher.quoteReplacement(replacement));
     }
 
     /**
