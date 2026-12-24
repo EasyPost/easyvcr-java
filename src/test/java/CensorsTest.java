@@ -1,12 +1,22 @@
+import com.easypost.easyvcr.AdvancedSettings;
+import com.easypost.easyvcr.Cassette;
 import com.easypost.easyvcr.CensorElement;
 import com.easypost.easyvcr.Censors;
+import com.easypost.easyvcr.Mode;
 import com.easypost.easyvcr.SecretCensorElement;
+import com.easypost.easyvcr.clients.httpurlconnection.RecordableHttpURLConnection;
+import com.easypost.easyvcr.clients.httpurlconnection.RecordableURL;
+import com.easypost.easyvcr.internal.json.Serialization;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.Assert;
 import org.junit.Test;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -54,6 +64,70 @@ public class CensorsTest {
         String body = "{\"id\":\"shp_0a1b2c3d4e5f60718293a4b5c6d7e8f9\",\"tracking_code\":\"9400100109361124030000\","
                 + "\"message\":\"Basic understanding of EasyPost\",\"street1\":\"417 Montgomery Street\"}";
         assertJsonEquals(body, Censors.strict().applyBodyParameterCensors(body));
+    }
+
+    /**
+     * Test that credential headers are censored, and replay still works, when no censors are configured.
+     */
+    @Test
+    public void testDefaultCensors() throws Exception {
+        String cassette = recordAndReplayCredentials("test_default_censors", null);
+        Assert.assertFalse(cassette, cassette.contains("secret-value"));
+        Assert.assertTrue(cassette, cassette.contains("shp_123"));
+        Assert.assertTrue(cassette, cassette.contains("X-Api-Key"));
+
+        cassette = recordAndReplayCredentials("test_default_censors_settings", new AdvancedSettings());
+        Assert.assertFalse(cassette, cassette.contains("secret-value"));
+    }
+
+    /**
+     * Test that censoring can be turned off.
+     */
+    @Test
+    public void testNoCensors() throws Exception {
+        AdvancedSettings settings = new AdvancedSettings();
+        settings.censors = new Censors();
+        String cassette = recordAndReplayCredentials("test_no_censors", settings);
+        Assert.assertTrue(cassette, cassette.contains("secret-value"));
+    }
+
+    private static String recordAndReplayCredentials(String cassetteName, AdvancedSettings settings)
+            throws Exception {
+        Cassette cassette = TestUtils.getCassette(cassetteName);
+        cassette.erase(); // Erase cassette before recording
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = "{\"id\":\"shp_123\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Set-Cookie", "session=secret-value");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        String url = "http://" + server.getAddress().getAddress().getHostAddress() + ":"
+                + server.getAddress().getPort() + "/shipments";
+        try {
+            openWithCredential(url, cassette, Mode.Record, settings, "secret-value").connect();
+        } finally {
+            server.stop(0);
+        }
+
+        // the credentials used when replaying don't need to match the ones used when recording
+        Assert.assertEquals(200, openWithCredential(url, cassette, Mode.Replay, settings, "other").getResponseCode());
+
+        return Serialization.convertObjectToJson(cassette.read());
+    }
+
+    private static RecordableHttpURLConnection openWithCredential(String url, Cassette cassette, Mode mode,
+                                                                  AdvancedSettings settings, String credential)
+            throws Exception {
+        RecordableURL recordableUrl = settings == null ? new RecordableURL(url, cassette, mode)
+                : new RecordableURL(url, cassette, mode, settings);
+        RecordableHttpURLConnection connection = recordableUrl.openConnection();
+        connection.setRequestProperty("Authorization", "Bearer " + credential);
+        connection.setRequestProperty("X-Api-Key", credential);
+        return connection;
     }
 
     @Test

@@ -61,12 +61,13 @@ public final class Censors {
     }
 
     /**
-     * Default censors is to not censor anything.
+     * Default censors is to censor headers that contain credentials (e.g. Authorization, cookies).
+     * Use {@code new Censors()} to not censor anything.
      *
      * @return Default set of censors.
      */
     public static Censors regular() {
-        return new Censors();
+        return new Censors().censorHeadersByKeys(Statics.DEFAULT_CREDENTIAL_HEADERS_TO_HIDE);
     }
 
     /**
@@ -75,8 +76,7 @@ public final class Censors {
      * @return Default sensitive set of censors.
      */
     public static Censors strict() {
-        Censors censors = new Censors();
-        censors.censorHeadersByKeys(Statics.DEFAULT_CREDENTIAL_HEADERS_TO_HIDE);
+        Censors censors = regular();
         censors.censorBodyElementsByKeys(Statics.DEFAULT_CREDENTIAL_PARAMETERS_TO_HIDE);
         censors.censorQueryParametersByKeys(Statics.DEFAULT_CREDENTIAL_PARAMETERS_TO_HIDE);
 
