@@ -121,8 +121,17 @@ Can censor:
 - Request and response bodies (via key name) (JSON only)
 - Request query parameters (via key name)
 - Request URL path elements (via regex pattern matching)
+- Well-known credentials, such as EasyPost API keys, wherever they are (via `SecretCensorElement`)
 
-**Default**: *Disabled*
+**Default**: Headers that contain credentials (`Authorization`, `Cookie`, `Proxy-Authorization`, `Set-Cookie` and
+`X-Api-Key`) are censored. URLs and bodies are not.
+
+Setting your own censors replaces the default. Start from `Censors.regular()` to add to it, or use `new Censors()` to not
+censor anything. Use `Censors.strict()` to also censor common credentials in URLs and bodies.
+
+`SecretCensorElement` is a safety net for credentials in unexpected places. It can't recognize passwords or other
+free-form secrets, so censor those by key, along with any personal information (e.g. names, emails, addresses). Always
+review cassettes before committing them.
 
 ```java
 import com.easypost.easyvcr;
@@ -143,8 +152,8 @@ public class Example {
         AdvancedSettings advancedSettings = new AdvancedSettings();
         
         List<String> headersToCensor = new ArrayList<>();
-        headersToCensor.add("Authorization"); // Hide the Authorization header
-        advancedSettings.censors = new Censors().censorHeadersByKeys(headersToCensor);
+        headersToCensor.add("X-Custom-Token"); // Hide the X-Custom-Token header, in addition to the default ones
+        advancedSettings.censors = Censors.regular().censorHeadersByKeys(headersToCensor);
         advancedSettings.censors.censorBodyElements(new ArrayList<>() {{
             add(new CensorElement("table", true)); // Hide the table element (case-sensitive) in the request and response body
         }});

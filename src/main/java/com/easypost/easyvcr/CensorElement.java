@@ -32,4 +32,13 @@ public class CensorElement {
             return key.equalsIgnoreCase(value);
         }
     }
+
+    /**
+     * Return whether the element should be censored because of its value, regardless of its name.
+     * @param foundValue The value to check.
+     * @return True if the value should be censored.
+     */
+    boolean matchesValue(Object foundValue) {
+        return false;
+    }
 }

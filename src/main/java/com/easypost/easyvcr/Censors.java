@@ -61,12 +61,13 @@ public final class Censors {
     }
 
     /**
-     * Default censors is to not censor anything.
+     * Default censors is to censor headers that contain credentials (e.g. Authorization, cookies).
+     * Use {@code new Censors()} to not censor anything.
      *
      * @return Default set of censors.
      */
     public static Censors regular() {
-        return new Censors();
+        return new Censors().censorHeadersByKeys(Statics.DEFAULT_CREDENTIAL_HEADERS_TO_HIDE);
     }
 
     /**
@@ -75,10 +76,15 @@ public final class Censors {
      * @return Default sensitive set of censors.
      */
     public static Censors strict() {
-        Censors censors = new Censors();
-        censors.censorHeadersByKeys(Statics.DEFAULT_CREDENTIAL_HEADERS_TO_HIDE);
+        Censors censors = regular();
         censors.censorBodyElementsByKeys(Statics.DEFAULT_CREDENTIAL_PARAMETERS_TO_HIDE);
         censors.censorQueryParametersByKeys(Statics.DEFAULT_CREDENTIAL_PARAMETERS_TO_HIDE);
+
+        // catch well-known credentials stored under any other name
+        List<CensorElement> secretCensor = Collections.singletonList(new SecretCensorElement());
+        censors.censorHeaders(secretCensor);
+        censors.censorBodyElements(secretCensor);
+        censors.censorQueryParameters(secretCensor);
         return censors;
     }
 
@@ -117,7 +123,10 @@ public final class Censors {
                 } catch (ClassCastException e) {
                     // otherwise, skip censoring
                 }
-            }  // either a primitive or null, no censoring needed
+            } else if (elementShouldBeCensored(null, value, elementsToCensor)) {
+                // there is no key, but the value itself may need to be censored
+                value = censorText;
+            }
 
             censoredList.add(value);
         }
@@ -145,7 +154,7 @@ public final class Censors {
         for (Map.Entry<String, Object> entry : dictionary.entrySet()) {
             String key = entry.getKey();
             Object value = entry.getValue();
-            if (elementShouldBeCensored(key, elementsToCensor)) {
+            if (elementShouldBeCensored(key, value, elementsToCensor)) {
                 if (value == null) {
                     // don't need to worry about censoring something that's null
                     // (don't replace null with the censor string)
@@ -213,14 +222,17 @@ public final class Censors {
     }
 
     /**
-     * Check if the current JSON element should be censored.
+     * Check if the current element should be censored.
      *
-     * @param foundKey         Key of the JSON element to evaluate.
+     * @param foundKey         Key of the element to evaluate, or null if it does not have one.
+     * @param foundValue       Value of the element to evaluate.
      * @param elementsToCensor List of censors to compare against.
      * @return True if the value should be censored, false otherwise.
      */
-    private static boolean elementShouldBeCensored(String foundKey, List<CensorElement> elementsToCensor) {
-        return elementsToCensor.stream().anyMatch(queryElement -> queryElement.matches(foundKey));
+    private static boolean elementShouldBeCensored(String foundKey, Object foundValue,
+                                                   List<CensorElement> elementsToCensor) {
+        return elementsToCensor.stream().anyMatch(
+                element -> (foundKey != null && element.matches(foundKey)) || element.matchesValue(foundValue));
     }
 
     /**
@@ -274,7 +286,9 @@ public final class Censors {
             if (headerKey == null) {
                 continue;
             }
-            if (elementShouldBeCensored(headerKey, headersToCensor)) {
+            List<String> headerValues = headersCopy.get(headerKey);
+            String headerValue = headerValues == null ? null : String.join(",", headerValues);
+            if (elementShouldBeCensored(headerKey, headerValue, headersToCensor)) {
                 headersCopy.put(headerKey, Collections.singletonList(censorText));
             }
         }
@@ -335,7 +349,7 @@ public final class Censors {
                 // censor query parameters
                 List<String> queryKeys = new ArrayList<>(queryParameters.keySet());
                 for (String queryKey : queryKeys) {
-                    if (elementShouldBeCensored(queryKey, queryParamsToCensor)) {
+                    if (elementShouldBeCensored(queryKey, queryParameters.get(queryKey), queryParamsToCensor)) {
                         queryParameters.put(queryKey, censorText);
                     }
                 }

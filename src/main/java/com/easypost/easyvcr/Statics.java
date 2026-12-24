@@ -2,7 +2,6 @@ package com.easypost.easyvcr;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,13 +12,14 @@ public abstract class Statics {
      * Default headers to censor (credential-related headers).
      */
     public static final List<String> DEFAULT_CREDENTIAL_HEADERS_TO_HIDE =
-            new ArrayList<>(Collections.singletonList("Authorization"));
+            new ArrayList<>(
+                    Arrays.asList("Authorization", "Cookie", "Proxy-Authorization", "Set-Cookie", "X-Api-Key"));
     /**
      * Default parameters to censor (credential-related parameters).
      */
     public static final List<String> DEFAULT_CREDENTIAL_PARAMETERS_TO_HIDE = new ArrayList<>(
             Arrays.asList("api_key", "apiKey", "key", "api_token", "apiToken", "token", "access_token", "client_id",
-                    "client_secret", "password", "secret", "username"));
+                    "client_secret", "id_token", "password", "refresh_token", "secret", "username"));
     /**
      * Default string to use to censor sensitive information.
      */

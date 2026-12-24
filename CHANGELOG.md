@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## Next Release
+
+- [BREAKING CHANGE] Headers that contain credentials (`Authorization`, `Cookie`, `Proxy-Authorization`, `Set-Cookie` and
+  `X-Api-Key`) are now censored by default
+  - Only applies if you don't set your own `censors`. Use `new Censors()` to restore the previous behavior
+  - If you match requests by these headers, cassettes recorded with the previous default need to be re-recorded
+- Add `SecretCensorElement` to censor well-known credentials (e.g. EasyPost API keys) regardless of where they are stored
+- `Censors.strict()` now also censors well-known credentials, cookies, the `Proxy-Authorization` and `X-Api-Key` headers,
+  and `id_token` and `refresh_token` parameters
+  - Cassettes that recorded any of these uncensored may no longer match and need to be re-recorded. Rotate any live
+      credentials they contain
+- Fix an exception when censoring URL path elements with a censor string containing `$` or `\`
+
 ## v0.5.3 (2024-09-24)
 
 - New `byCustomRule` function to allow users to define their own matching rule when finding a matching interaction in a cassette
